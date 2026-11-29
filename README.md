@@ -123,7 +123,9 @@ passo, a aplicação falha na inicialização por não encontrar os arquivos.
 
 > ⚠️ As chaves de `keys/dev/` são públicas e **não devem ser usadas em
 > produção**. Em qualquer ambiente real, gere um par novo e injete como
-> secret, fora do repositório.
+> secret, fora do repositório, pelas variáveis `JWT_PUBLIC_KEY` e
+> `JWT_PRIVATE_KEY` (por exemplo, `file:/keys/app.key`). O passo a passo de
+> produção está em [DEPLOY.md](DEPLOY.md).
 
 Para usar um par próprio, gere com:
 

@@ -1,0 +1,93 @@
+# Produção: uma VM com API, portal, banco e Caddy (HTTPS automático).
+# Passo a passo em DEPLOY.md. Segredos ficam só no .env e em deploy/keys/ do servidor.
+#
+# Estrutura esperada no servidor:
+#   /opt/vitryne/backend   ← este repositório (rode o compose daqui)
+#   /opt/vitryne/frontend  ← clone do Vitryne/frontend
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg15
+    restart: always
+    environment:
+      POSTGRES_USER: ${KEY_DB_USER}
+      POSTGRES_PASSWORD: ${KEY_DB_PASSWORD}
+      POSTGRES_DB: ${KEY_DB}
+    # Sem "ports": o banco só é acessível pela rede interna do Docker.
+    volumes:
+      - vitryne_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${KEY_DB_USER} -d ${KEY_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  api:
+    build: .
+    restart: always
+    depends_on:
+      postgres:
+        condition: service_healthy
+    env_file:
+      - .env
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/${KEY_DB}
+      JWT_PUBLIC_KEY: file:/keys/app.pub
+      JWT_PRIVATE_KEY: file:/keys/app.key
+      JAVA_TOOL_OPTIONS: -XX:MaxRAMPercentage=40
+    volumes:
+      # Par de chaves de produção, gerado no servidor (fora do Git e da imagem).
+      - ./deploy/keys:/keys:ro
+    # Sem "ports": só o Caddy fala com a API.
+
+  frontend:
+    build:
+      context: ../frontend
+      args:
+        NEXT_PUBLIC_API_URL: https://${API_DOMAIN}
+      # O repositório do portal não tem Dockerfile; o build fica descrito aqui.
+      dockerfile_inline: |
+        FROM node:24-alpine AS build
+        WORKDIR /app
+        COPY package.json package-lock.json ./
+        RUN npm ci
+        COPY . .
+        ARG NEXT_PUBLIC_API_URL
+        ENV NEXT_PUBLIC_API_URL=$${NEXT_PUBLIC_API_URL}
+        ENV NEXT_TELEMETRY_DISABLED=1
+        RUN npm run build
+
+        FROM node:24-alpine
+        WORKDIR /app
+        ENV NODE_ENV=production
+        ENV NEXT_TELEMETRY_DISABLED=1
+        COPY --from=build /app/package.json /app/package-lock.json ./
+        COPY --from=build /app/node_modules ./node_modules
+        COPY --from=build /app/.next ./.next
+        COPY --from=build /app/public ./public
+        COPY --from=build /app/next.config.ts ./next.config.ts
+        EXPOSE 3000
+        CMD ["npm", "start"]
+    restart: always
+
+  caddy:
+    image: caddy:2-alpine
+    restart: always
+    depends_on:
+      - api
+      - frontend
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      API_DOMAIN: ${API_DOMAIN}
+      PORTAL_DOMAIN: ${PORTAL_DOMAIN}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+volumes:
+  vitryne_postgres_data:
+  caddy_data:
+  caddy_config:
