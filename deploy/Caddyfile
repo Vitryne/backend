@@ -1,0 +1,15 @@
+# HTTPS automático (Let's Encrypt) para a API e o portal.
+# Os domínios vêm do .env (API_DOMAIN e PORTAL_DOMAIN).
+
+{$API_DOMAIN} {
+	encode gzip
+	# flush_interval -1 repassa o SSE (/store/orders/stream) na hora, sem buffer.
+	reverse_proxy api:8080 {
+		flush_interval -1
+	}
+}
+
+{$PORTAL_DOMAIN} {
+	encode gzip
+	reverse_proxy frontend:3000
+}
