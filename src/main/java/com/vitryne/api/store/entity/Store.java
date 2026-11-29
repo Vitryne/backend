@@ -98,6 +98,14 @@ public class Store {
      * informado. A abertura conta como aberta e o fechamento, como fechada.
      * Sem períodos cadastrados, a loja é considerada fechada.
      */
+    public void changePhoto(String photoUrl) {
+        this.photoUrl = photoUrl;
+    }
+
+    public void changeBanner(String bannerUrl) {
+        this.bannerUrl = bannerUrl;
+    }
+
     public boolean isOpenAt(LocalDateTime localDateTime) {
         LocalTime time = localDateTime.toLocalTime();
         return openingPeriods.stream().anyMatch(period ->

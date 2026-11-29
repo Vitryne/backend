@@ -114,9 +114,7 @@ public final class RegistrationFixtures {
                 tags,
                 new BigDecimal("10.00"),
                 30,
-                openingPeriods,
-                "https://example.com/loja.jpg",
-                "https://example.com/banner.jpg"
+                openingPeriods
         );
     }
 }

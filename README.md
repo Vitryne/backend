@@ -303,7 +303,7 @@ Regras:
 
 - O produto aceita só URLs enviadas pela própria loja por essa rota. URLs externas são recusadas.
 - Cada produto tem no máximo 8 fotos, sem repetição. A primeira do `photoUrls` é a capa.
-- Uma imagem enviada e não usada em nenhum produto é apagada depois de 24 horas. O mesmo vale para as fotos removidas na edição e para as de produtos excluídos.
+- Uma imagem enviada e não usada em nenhum produto, nem como logo ou banner da loja, é apagada depois de 24 horas. O mesmo vale para as fotos removidas na edição e para as de produtos excluídos.
 - Arquivo inválido ou acima do limite retorna `400`, com a mensagem para exibir ao usuário no campo `detail`.
 
 Exemplo com `curl`:
@@ -311,6 +311,24 @@ Exemplo com `curl`:
 ```bash
 curl -X POST http://localhost:8080/uploads/images   -H "Authorization: Bearer <token do lojista>"   -F "files=@capa.jpg"   -F "files=@verso.png"
 ```
+
+### Logo e banner da loja
+
+| Método | Endpoint | Descrição |
+| --- | --- | --- |
+| PATCH | `/store/me/images` | Define a logo (`photoUrl`) e/ou o banner (`bannerUrl`) da loja (perfil STORE) |
+
+Logo e banner não fazem parte do cadastro do lojista. Depois do cadastro e do login:
+
+1. Envie as imagens por `POST /uploads/images` (pode mandar logo e banner na mesma requisição).
+2. Salve com `PATCH /store/me/images`, por exemplo `{ "photoUrl": "<url da logo>", "bannerUrl": "<url do banner>" }`.
+
+Regras:
+
+- Só são aceitas imagens enviadas pela própria loja que não estejam em um produto. Logo e banner precisam ser imagens diferentes.
+- Campo ausente ou `null` mantém a imagem atual. Envie ao menos um dos dois.
+- Logo e banner em uso nunca são apagados pela limpeza. A imagem substituída entra na limpeza e é apagada depois de 24 horas.
+- `GET /store/me` e `GET /stores` devolvem `photoUrl` e `bannerUrl`.
 
 ### Integração com web e mobile
 

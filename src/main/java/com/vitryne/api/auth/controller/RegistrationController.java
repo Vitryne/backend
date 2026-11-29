@@ -139,8 +139,11 @@ public class RegistrationController {
             Não são permitidos intervalos sobrepostos,
             horários atravessando meia-noite ou precisão abaixo de minutos.
 
-            tags, pixKey, description, complement, photoUrl e bannerUrl
-            são opcionais. A conta bancária é obrigatória neste contrato.
+            tags, pixKey, description e complement são opcionais.
+            A conta bancária é obrigatória neste contrato.
+
+            Logo e banner não fazem parte do cadastro: depois do login,
+            envie as imagens por POST /uploads/images e salve com PATCH /store/me/images.
             """,
             requestBody =
             @io.swagger.v3.oas.annotations.parameters.RequestBody(

@@ -1,6 +1,7 @@
 package com.vitryne.api.image.service;
 
 import com.vitryne.api.image.entity.UploadedImage;
+import com.vitryne.api.image.enums.StoreImageSlot;
 import com.vitryne.api.image.repository.UploadedImageRepository;
 import com.vitryne.api.image.storage.ImageStorage;
 import com.vitryne.api.image.storage.StoredImage;
@@ -122,6 +123,12 @@ public class ImageService {
                 throw notUploadedByStore(url);
             }
 
+            if (image.isStoreImage()) {
+                throw new InvalidInputException(
+                        "A imagem " + url + " já é a " + image.getStoreSlot().label() + " da loja"
+                );
+            }
+
             if (image.isUsedByOtherThan(product)) {
                 throw new InvalidInputException(
                         "A imagem " + url + " já é usada em outro produto"
@@ -136,6 +143,40 @@ public class ImageService {
         imageRepository.findAllByProductId(product.getId()).stream()
                 .filter(image -> !kept.contains(image.getUrl()))
                 .forEach(image -> image.release(now));
+    }
+
+    /**
+     * Usa a imagem como logo ou banner da loja. A imagem que ocupava esse lugar
+     * fica livre e entra na limpeza. Só aceita imagem enviada pela própria loja
+     * e que não esteja em produto nem no outro lugar da loja.
+     */
+    @Transactional
+    public void useAsStoreImage(Store store, StoreImageSlot slot, String url) {
+        UploadedImage image = imageRepository.findByUrl(url)
+                .filter(found -> found.belongsTo(store))
+                .orElseThrow(() -> notUploadedByStore(url));
+
+        if (image.getStoreSlot() == slot) {
+            return;
+        }
+
+        if (image.getProduct() != null) {
+            throw new InvalidInputException("A imagem " + url + " já é usada em um produto");
+        }
+
+        if (image.isStoreImage()) {
+            throw new InvalidInputException(
+                    "A imagem " + url + " já é a " + image.getStoreSlot().label() + " da loja"
+            );
+        }
+
+        imageRepository.findByStoreIdAndStoreSlot(store.getId(), slot).ifPresent(previous -> {
+            previous.release(Instant.now());
+            // Grava antes de ocupar o lugar: o índice único admite uma imagem por lugar.
+            imageRepository.saveAndFlush(previous);
+        });
+
+        image.useAsStoreImage(slot);
     }
 
     /** Antes de excluir produtos: as fotos ficam livres e entram na limpeza. */

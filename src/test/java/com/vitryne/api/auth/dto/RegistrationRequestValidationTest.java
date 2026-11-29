@@ -210,9 +210,7 @@ class RegistrationRequestValidationTest {
                 original.tags(),
                 java.math.BigDecimal.ZERO,
                 0,
-                original.openingPeriods(),
-                original.photoUrl(),
-                original.bannerUrl()
+                original.openingPeriods()
         );
 
         assertThat(invalidFields(request))

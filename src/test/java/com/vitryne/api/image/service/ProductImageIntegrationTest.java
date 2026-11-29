@@ -8,6 +8,9 @@ import com.vitryne.api.product.dto.CreateStockRequestDTO;
 import com.vitryne.api.product.dto.EditProductRequestDTO;
 import com.vitryne.api.product.service.ProductService;
 import com.vitryne.api.shared.exception.InvalidInputException;
+import com.vitryne.api.store.dto.StoreProfileResponseDTO;
+import com.vitryne.api.store.dto.UpdateStoreImagesRequestDTO;
+import com.vitryne.api.store.service.StoreProfileService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -67,6 +70,9 @@ class ProductImageIntegrationTest {
 
     @Autowired
     private OrphanImageCleanupJob cleanupJob;
+
+    @Autowired
+    private StoreProfileService storeProfileService;
 
     @Autowired
     private FakeImageStorage storage;
@@ -241,6 +247,104 @@ class ProductImageIntegrationTest {
         storage.failingDeletes.remove(publicId);
         cleanupJob.purgeOrphans(Instant.now().plus(Duration.ofMinutes(1)));
         assertThat(count("SELECT count(*) FROM uploaded_image WHERE url = ?", url)).isZero();
+    }
+
+    // ---- logo e banner da loja (ETI-453) ----
+
+    @Test
+    void lojaSalvaLogoEBannerEnviadosPorEla() {
+        long owner = newStore();
+        List<String> urls = upload(owner, 2);
+
+        StoreProfileResponseDTO perfil = storeProfileService.updateImages(
+                owner, new UpdateStoreImagesRequestDTO(urls.get(0), urls.get(1))
+        );
+
+        assertThat(perfil.photoUrl()).isEqualTo(urls.get(0));
+        assertThat(perfil.bannerUrl()).isEqualTo(urls.get(1));
+        assertThat(storeProfileService.me(owner).bannerUrl()).isEqualTo(urls.get(1));
+        assertThat(count("SELECT count(*) FROM uploaded_image WHERE url = ? AND store_slot = 'LOGO' "
+                + "AND orphaned_since IS NULL", urls.get(0))).isEqualTo(1);
+        assertThat(count("SELECT count(*) FROM uploaded_image WHERE url = ? AND store_slot = 'BANNER' "
+                + "AND orphaned_since IS NULL", urls.get(1))).isEqualTo(1);
+    }
+
+    @Test
+    void campoAusenteMantemAImagemAtual() {
+        long owner = newStore();
+        List<String> urls = upload(owner, 2);
+        storeProfileService.updateImages(owner, new UpdateStoreImagesRequestDTO(urls.get(0), urls.get(1)));
+
+        StoreProfileResponseDTO perfil = storeProfileService.updateImages(
+                owner, new UpdateStoreImagesRequestDTO(null, urls.get(1))
+        );
+
+        assertThat(perfil.photoUrl()).isEqualTo(urls.get(0));
+        assertThat(perfil.bannerUrl()).isEqualTo(urls.get(1));
+    }
+
+    @Test
+    void logoEBannerEmUsoNaoSaoApagadosEATrocadaEntraNaLimpeza() {
+        long owner = newStore();
+        List<String> urls = upload(owner, 3);
+        String logoAntiga = urls.get(0);
+        String banner = urls.get(1);
+        String logoNova = urls.get(2);
+        storeProfileService.updateImages(owner, new UpdateStoreImagesRequestDTO(logoAntiga, banner));
+        jdbc.update("UPDATE uploaded_image SET created_at = now() - interval '3 days' WHERE url IN (?, ?)",
+                logoAntiga, banner);
+
+        storeProfileService.updateImages(owner, new UpdateStoreImagesRequestDTO(logoNova, null));
+        jdbc.update("UPDATE uploaded_image SET orphaned_since = now() - interval '25 hours' WHERE url = ?",
+                logoAntiga);
+
+        cleanupJob.purgeOrphans(Instant.now().plus(Duration.ofDays(2)));
+
+        assertThat(storage.objects.values()).doesNotContain(logoAntiga).contains(banner, logoNova);
+        assertThat(count("SELECT count(*) FROM uploaded_image WHERE url = ?", logoAntiga)).isZero();
+        assertThat(storeProfileService.me(owner).photoUrl()).isEqualTo(logoNova);
+    }
+
+    @Test
+    void lojaRecusaImagemExternaDeOutraLojaOuJaEmUso() {
+        long owner = newStore();
+        long outra = newStore();
+        List<String> urls = upload(owner, 3);
+        String daOutra = upload(outra, 1).getFirst();
+        productService.createProduct(createRequest(List.of(urls.get(2))), owner);
+
+        assertThatThrownBy(() -> storeProfileService.updateImages(
+                owner, new UpdateStoreImagesRequestDTO("https://example.com/logo.png", null)
+        )).isInstanceOf(InvalidInputException.class).hasMessageContaining("não foi enviada por esta loja");
+        assertThatThrownBy(() -> storeProfileService.updateImages(
+                owner, new UpdateStoreImagesRequestDTO(daOutra, null)
+        )).isInstanceOf(InvalidInputException.class).hasMessageContaining("não foi enviada por esta loja");
+        assertThatThrownBy(() -> storeProfileService.updateImages(
+                owner, new UpdateStoreImagesRequestDTO(urls.get(2), null)
+        )).isInstanceOf(InvalidInputException.class).hasMessageContaining("já é usada em um produto");
+        assertThatThrownBy(() -> storeProfileService.updateImages(
+                owner, new UpdateStoreImagesRequestDTO(urls.get(0), urls.get(0))
+        )).isInstanceOf(InvalidInputException.class).hasMessage("A logo e o banner precisam ser imagens diferentes");
+        assertThatThrownBy(() -> storeProfileService.updateImages(
+                owner, new UpdateStoreImagesRequestDTO(null, null)
+        )).isInstanceOf(InvalidInputException.class).hasMessage("Envie photoUrl, bannerUrl ou os dois");
+
+        storeProfileService.updateImages(owner, new UpdateStoreImagesRequestDTO(urls.get(0), null));
+        assertThatThrownBy(() -> storeProfileService.updateImages(
+                owner, new UpdateStoreImagesRequestDTO(null, urls.get(0))
+        )).isInstanceOf(InvalidInputException.class).hasMessageContaining("já é a logo da loja");
+        assertThat(storeProfileService.me(owner).bannerUrl()).isNull();
+    }
+
+    @Test
+    void produtoRecusaFotoQueEALogoDaLoja() {
+        long owner = newStore();
+        String logo = upload(owner, 1).getFirst();
+        storeProfileService.updateImages(owner, new UpdateStoreImagesRequestDTO(logo, null));
+
+        assertThatThrownBy(() -> productService.createProduct(createRequest(List.of(logo)), owner))
+                .isInstanceOf(InvalidInputException.class)
+                .hasMessageContaining("já é a logo da loja");
     }
 
     // ---- apoio ----
