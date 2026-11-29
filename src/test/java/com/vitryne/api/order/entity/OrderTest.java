@@ -180,7 +180,7 @@ class OrderTest {
     void pedidoNasceComPrazoDeAceite() {
         assertThat(confirm(PaymentResult.APPROVED).getAcceptanceDeadline()).isEqualTo(DEADLINE);
         assertThatThrownBy(() -> Order.place(
-                10L, store, payment(PaymentResult.APPROVED), address(), new BigDecimal("0.00"), null
+                10L, "Cliente", store, payment(PaymentResult.APPROVED), address(), new BigDecimal("0.00"), null
         )).isInstanceOf(IllegalArgumentException.class);
     }
 
@@ -232,21 +232,32 @@ class OrderTest {
 
     @Test
     void freteDeveComporOTotal() {
-        Order order = Order.place(10L, store, payment(PaymentResult.APPROVED), address(), new BigDecimal("5.00"), DEADLINE);
+        Order order = Order.place(10L, "Cliente", store, payment(PaymentResult.APPROVED), address(), new BigDecimal("5.00"), DEADLINE);
         order.addItem(new Stock(product(), "P", 5), 1, new BigDecimal("19.90"));
 
         assertThat(order.getTotalAmount()).isEqualByComparingTo("24.90");
     }
 
     @Test
+    void pedidoGuardaONomeDoClienteDaCompra() {
+        assertThat(confirm(PaymentResult.APPROVED).getCustomerName()).isEqualTo("Cliente");
+
+        for (String semNome : new String[]{null, " "}) {
+            assertThatThrownBy(() -> Order.place(
+                    10L, semNome, store, payment(PaymentResult.APPROVED), address(), new BigDecimal("0.00"), DEADLINE
+            )).isInstanceOf(IllegalArgumentException.class);
+        }
+    }
+
+    @Test
     void naoDeveCriarPedidoSemEndereco() {
         assertThatThrownBy(() -> Order.place(
-                10L, store, payment(PaymentResult.APPROVED), null, new BigDecimal("0.00"), DEADLINE
+                10L, "Cliente", store, payment(PaymentResult.APPROVED), null, new BigDecimal("0.00"), DEADLINE
         )).isInstanceOf(IllegalArgumentException.class);
     }
 
     private Order confirm(PaymentResult result) {
-        return Order.place(10L, store, payment(result), address(), new BigDecimal("0.00"), DEADLINE);
+        return Order.place(10L, "Cliente", store, payment(result), address(), new BigDecimal("0.00"), DEADLINE);
     }
 
     private Address address() {

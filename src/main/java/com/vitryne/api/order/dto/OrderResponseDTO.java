@@ -12,6 +12,14 @@ import java.util.List;
 public record OrderResponseDTO(
         Long id,
         Long userId,
+
+        @Schema(description = """
+                Nome do cliente que fez o pedido, gravado no momento da compra.
+                Não inclui CPF, e-mail nem outros dados do cliente.
+                Pode ser null em pedidos anteriores a este campo.
+                """, example = "Ana Souza")
+        String customerName,
+
         Long storeId,
         String storeName,
         OrderStatus status,
@@ -37,6 +45,7 @@ public record OrderResponseDTO(
         return new OrderResponseDTO(
                 order.getId(),
                 order.getUserId(),
+                order.getCustomerName(),
                 order.getStore().getId(),
                 order.getStore().getName(),
                 order.getStatus(),

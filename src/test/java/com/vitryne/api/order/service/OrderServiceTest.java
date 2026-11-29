@@ -191,6 +191,7 @@ class OrderServiceTest {
         Order order = captor.getValue();
         assertThat(order.getStatus()).isEqualTo(OrderStatus.AWAITING_ACCEPTANCE);
         assertThat(order.getStore()).isSameAs(store);
+        assertThat(order.getCustomerName()).isEqualTo("Cliente");
         assertThat(order.getShippingAmount()).isEqualByComparingTo("10.90");
         assertThat(order.getTotalAmount()).isEqualByComparingTo("70.60");
         assertThat(order.getDeliveryAddress().getZipCode()).isEqualTo("87000000");
@@ -339,7 +340,7 @@ class OrderServiceTest {
         CheckoutRequestDTO request = new CheckoutRequestDTO("token", PaymentMethod.PIX, null);
         Payment payment = new Payment(USER_ID, new BigDecimal("19.90"), PaymentMethod.PIX, PaymentResult.APPROVED);
         ReflectionTestUtils.setField(payment, "id", 7L);
-        Order order = Order.place(USER_ID, store, payment, CheckoutEvaluatorTest.address(), new BigDecimal("0.00"),
+        Order order = Order.place(USER_ID, "Cliente", store, payment, CheckoutEvaluatorTest.address(), new BigDecimal("0.00"),
                 Instant.now().plusSeconds(1800));
         ReflectionTestUtils.setField(order, "id", 70L);
         jaProcessada(request, payment);
@@ -539,7 +540,7 @@ class OrderServiceTest {
     @Test
     void expiracaoSemAceiteDevolveEstoqueEPublicaAtualizacao() {
         Stock p = stock(STOCK_P, product(1L, "19.90", "ACTIVE"), "P", 0);
-        Order order = Order.place(USER_ID, store,
+        Order order = Order.place(USER_ID, "Cliente", store,
                 new Payment(USER_ID, new BigDecimal("10.00"), PaymentMethod.PIX, PaymentResult.APPROVED),
                 CheckoutEvaluatorTest.address(), new BigDecimal("0.00"), Instant.now().minusSeconds(60));
         ReflectionTestUtils.setField(order, "id", 5L);
@@ -568,7 +569,7 @@ class OrderServiceTest {
     }
 
     private Order pedido() {
-        Order order = Order.place(USER_ID, store,
+        Order order = Order.place(USER_ID, "Cliente", store,
                 new Payment(USER_ID, new BigDecimal("10.00"), PaymentMethod.PIX, PaymentResult.APPROVED),
                 CheckoutEvaluatorTest.address(), new BigDecimal("0.00"), Instant.now().plusSeconds(1800));
         ReflectionTestUtils.setField(order, "id", 5L);

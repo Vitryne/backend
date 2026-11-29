@@ -130,12 +130,12 @@ public class OrderService {
                 .filter(found -> !found.getItems().isEmpty())
                 .orElseThrow(OrderService::emptyCart);
 
+        Optional<ClientAddress> clientAddress = clientAddressService.findDeliveryAddress(userId);
+
         CheckoutEvaluator.Evaluation evaluation =
                 checkoutEvaluator.evaluate(
                         cart,
-                        clientAddressService.findDeliveryAddress(userId)
-                                .map(ClientAddress::getAddress)
-                                .orElse(null)
+                        clientAddress.map(ClientAddress::getAddress).orElse(null)
                 );
 
         if (!evaluation.canConfirm()) {
@@ -169,8 +169,10 @@ public class OrderService {
             return new CheckoutResponseDTO(PaymentResponseDTO.from(payment), null, false);
         }
 
+        // canConfirm garante o endereço; o cliente dono dele é quem compra.
         Order order = Order.place(
                 userId,
+                clientAddress.orElseThrow().getClient().getName(),
                 evaluation.store(),
                 payment,
                 evaluation.deliveryAddress(),

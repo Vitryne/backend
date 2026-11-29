@@ -33,6 +33,10 @@ public class Order {
     @Column(name = "user_id", nullable = false, updatable = false)
     private Long userId;
 
+    /** Nome do cliente no momento da compra; null só em pedidos antigos sem cadastro de cliente. */
+    @Column(name = "customer_name", length = 150, updatable = false)
+    private String customerName;
+
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "store_id", nullable = false, updatable = false)
     private Store store;
@@ -94,6 +98,7 @@ public class Order {
      */
     public static Order place(
             Long userId,
+            String customerName,
             Store store,
             Payment payment,
             Address deliveryAddress,
@@ -102,6 +107,10 @@ public class Order {
     ) {
         if (userId == null || store == null) {
             throw new IllegalArgumentException("Usuário e loja são obrigatórios");
+        }
+
+        if (customerName == null || customerName.isBlank()) {
+            throw new IllegalArgumentException("O nome do cliente é obrigatório");
         }
 
         if (deliveryAddress == null) {
@@ -122,6 +131,7 @@ public class Order {
 
         Order order = new Order();
         order.userId = userId;
+        order.customerName = customerName;
         order.store = store;
         order.payment = payment;
         order.status = OrderStatus.AWAITING_ACCEPTANCE;
