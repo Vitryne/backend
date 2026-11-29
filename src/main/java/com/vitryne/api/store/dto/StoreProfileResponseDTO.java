@@ -16,8 +16,11 @@ public record StoreProfileResponseDTO(
         @Schema(description = "E-mail de login do lojista", example = "lojista@exemplo.com")
         String email,
 
-        @Schema(description = "URL da foto da loja; null se não cadastrada")
+        @Schema(description = "URL da logo da loja; null se não cadastrada")
         String photoUrl,
+
+        @Schema(description = "URL do banner da loja; null se não cadastrado")
+        String bannerUrl,
 
         @Schema(description = "Endereço da loja; null se não cadastrado")
         AddressResponseDTO address,

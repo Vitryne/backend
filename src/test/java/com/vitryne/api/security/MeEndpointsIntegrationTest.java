@@ -6,6 +6,7 @@ import com.vitryne.api.support.PurchaseFixtures;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -13,6 +14,7 @@ import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -99,6 +101,7 @@ class MeEndpointsIntegrationTest extends PostgresIntegrationTest {
                 .andExpect(jsonPath("$.name").value(storeName(shop)))
                 .andExpect(jsonPath("$.email").value(ownerEmail(shop)))
                 .andExpect(jsonPath("$.photoUrl").value("https://img/loja.png"))
+                .andExpect(jsonPath("$.bannerUrl").value("https://img/banner.png"))
                 .andExpect(jsonPath("$.mainCategory").value("Moda feminina"))
                 .andExpect(jsonPath("$.deliveryRadiusKm").value(5.5))
                 .andExpect(jsonPath("$.preparationTimeMinutes").value(30))
@@ -131,7 +134,7 @@ class MeEndpointsIntegrationTest extends PostgresIntegrationTest {
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
         assertThat(keys(body)).containsExactlyInAnyOrder(
-                "id", "name", "email", "photoUrl", "address", "mainCategory",
+                "id", "name", "email", "photoUrl", "bannerUrl", "address", "mainCategory",
                 "deliveryRadiusKm", "preparationTimeMinutes");
         assertThat(body).doesNotContain(String.format("%014d", shop.storeId()), "12345678000199",
                 "99999-9", "pix@loja.com", "Loja LTDA");
@@ -174,6 +177,36 @@ class MeEndpointsIntegrationTest extends PostgresIntegrationTest {
     // ---------- apoio ----------
 
     /** Loja com todos os dados do cadastro, inclusive os sensíveis que não podem vazar. */
+    // ---------- PATCH /store/me/images ----------
+
+    @Test
+    void soLojistaAlteraLogoEBanner() throws Exception {
+        long client = fx.consumer();
+
+        mvc.perform(patch("/store/me/images")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"photoUrl\": \"https://img/x.png\"}"))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(patch("/store/me/images").header("Authorization", bearer(client, "CONSUMER"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"photoUrl\": \"https://img/x.png\"}"))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void lojaRecusaImagemQueNaoVeioDoUpload() throws Exception {
+        PurchaseFixtures.Shop shop = completeShop();
+
+        mvc.perform(patch("/store/me/images").header("Authorization", bearer(shop.ownerId(), "STORE"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"photoUrl\": \"https://example.com/logo.png\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value(org.hamcrest.Matchers.containsString("não foi enviada por esta loja")));
+
+        mvc.perform(get("/store/me").header("Authorization", bearer(shop.ownerId(), "STORE")))
+                .andExpect(jsonPath("$.photoUrl").value("https://img/loja.png"));
+    }
+
     private PurchaseFixtures.Shop completeShop() {
         PurchaseFixtures.Shop shop = fx.shop();
         long bank = jdbc.queryForObject("""
@@ -183,7 +216,8 @@ class MeEndpointsIntegrationTest extends PostgresIntegrationTest {
                 RETURNING id
                 """, Long.class);
         jdbc.update("""
-                UPDATE store SET photo_url = 'https://img/loja.png', main_category = 'Moda feminina',
+                UPDATE store SET photo_url = 'https://img/loja.png', banner_url = 'https://img/banner.png',
+                    main_category = 'Moda feminina',
                     delivery_radius_km = 5.5, preparation_time_minutes = 30,
                     zip_code = '87010000', street = 'Avenida Brasil', address_number = '1000',
                     neighborhood = 'Centro', city = 'Maringá', state = 'PR',

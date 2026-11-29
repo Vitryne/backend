@@ -141,8 +141,6 @@ public class RegistrationService {
                 .deliveryRadiusKm(request.deliveryRadiusKm())
                 .preparationTimeMinutes(request.preparationTimeMinutes())
                 .openingPeriods(openingPeriods)
-                .photoUrl(trimOrNull(request.photoUrl()))
-                .bannerUrl(trimOrNull(request.bannerUrl()))
                 .build();
 
         storeRepository.saveAndFlush(store);
