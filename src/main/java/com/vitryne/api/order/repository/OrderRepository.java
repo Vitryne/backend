@@ -12,19 +12,19 @@ import java.util.Optional;
 
 public interface OrderRepository extends JpaRepository<Order, Long> {
 
-    @EntityGraph(attributePaths = {"items", "payment", "store"})
+    @EntityGraph(attributePaths = {"items", "items.stock", "items.stock.product", "payment", "store"})
     List<Order> findAllByUserIdOrderByCreatedAtDesc(Long userId);
 
-    @EntityGraph(attributePaths = {"items", "payment", "store"})
+    @EntityGraph(attributePaths = {"items", "items.stock", "items.stock.product", "payment", "store"})
     Optional<Order> findByIdAndUserId(Long id, Long userId);
 
-    @EntityGraph(attributePaths = {"items", "payment", "store"})
+    @EntityGraph(attributePaths = {"items", "items.stock", "items.stock.product", "payment", "store"})
     List<Order> findAllByStoreOwnerIdOrderByCreatedAtDesc(Long ownerId);
 
-    @EntityGraph(attributePaths = {"items", "payment", "store"})
+    @EntityGraph(attributePaths = {"items", "items.stock", "items.stock.product", "payment", "store"})
     Optional<Order> findByIdAndStoreOwnerId(Long id, Long ownerId);
 
-    @EntityGraph(attributePaths = {"items", "payment", "store"})
+    @EntityGraph(attributePaths = {"items", "items.stock", "items.stock.product", "payment", "store"})
     Optional<Order> findByPaymentId(Long paymentId);
 
     /**
@@ -49,7 +49,7 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
             """, nativeQuery = true)
     Optional<Long> lockByIdAndUserId(@Param("orderId") Long orderId, @Param("userId") Long userId);
 
-    @EntityGraph(attributePaths = {"items", "payment", "store"})
+    @EntityGraph(attributePaths = {"items", "items.stock", "items.stock.product", "payment", "store"})
     Optional<Order> findWithDetailsById(Long id);
 
     /**
