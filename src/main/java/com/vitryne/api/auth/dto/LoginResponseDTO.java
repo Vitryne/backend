@@ -9,6 +9,9 @@ public record LoginResponseDTO(
         @Schema(example = "Bearer")
         String tokenType,
 
-        @Schema(description = "Validade do token em segundos", example = "3600")
-        long expiresIn
+        @Schema(description = "Validade do access token em segundos", example = "3600")
+        long expiresIn,
+
+        @Schema(description = "Token para obter um novo access token em POST /auth/refresh. Uso único: cada renovação devolve um novo.")
+        String refreshToken
 ) {}

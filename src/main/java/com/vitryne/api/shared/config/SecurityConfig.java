@@ -68,12 +68,14 @@ public class SecurityConfig {
                                 "/error"
                         ).permitAll()
 
-                        // Cadastro público de clientes e lojistas, e login.
+                        // Cadastro público de clientes e lojistas, login, renovação e logout.
                         .requestMatchers(
                                 HttpMethod.POST,
                                 "/auth/register/client",
                                 "/auth/register/merchant",
-                                "/auth/login"
+                                "/auth/login",
+                                "/auth/refresh",
+                                "/auth/logout"
                         ).permitAll()
 
                         // Catálogo público.
