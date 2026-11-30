@@ -1,10 +1,15 @@
-![Logo Vitryne](https://raw.githubusercontent.com/Vitryne/.github/main/assets/logotipoGradiente.png)
+<div align="center">
+
+<img src="https://raw.githubusercontent.com/Vitryne/.github/main/assets/logotipoGradiente.png" width="280" alt="Logo da Vitryne" />
 
 # Backend da plataforma Vitryne
 
 API responsável pelas regras de negócio e persistência de dados da plataforma Vitryne, consumida pelas aplicações web e mobile.
 
-![Tecnologias](https://skillicons.dev/icons?i=java,spring,postgres,docker)
+![Stack](https://skillicons.dev/icons?i=java,spring,postgres,docker)
+
+</div>
+
 
 ## 📖 Visão geral
 
@@ -25,6 +30,7 @@ O projeto está em desenvolvimento. A disponibilidade de cada funcionalidade dep
 - Flyway
 - Springdoc OpenAPI / Swagger UI
 - Docker e Docker Compose
+- Cloudinary (armazenamento das imagens)
 
 ## 🚀 Começando
 
@@ -66,7 +72,71 @@ Edite o `.env` e preencha os valores conforme seu ambiente antes de iniciar a ap
 
 O `.env.example` documenta as variáveis utilizadas pelo projeto. Não versione o `.env` nem credenciais reais.
 
-### 3. Iniciar a aplicação e o banco
+| Variável | Obrigatória | Descrição |
+| --- | --- | --- |
+| `KEY_DB_USER`, `KEY_DB_PASSWORD`, `KEY_DB`, `KEY_DB_PORT` | Sim | Acesso ao PostgreSQL |
+| `CLOUDINARY_URL` | Para o upload de imagens | Credencial do Cloudinary. Sem ela a aplicação sobe, mas o upload responde `503` |
+| `CLOUDINARY_FOLDER` | Não | Pasta das imagens no Cloudinary. Padrão: `vitryne` |
+| `IMAGE_ORPHAN_RETENTION` | Não | Por quanto tempo uma imagem enviada e não usada em produto é mantida. Padrão: `24h` |
+| `IMAGE_ORPHAN_CLEANUP_INTERVAL` | Não | Intervalo da limpeza das imagens não usadas. Padrão: `PT1H` |
+| `ORDER_ACCEPTANCE_TIMEOUT` | Não | Prazo para a loja aceitar o pedido; vencido, o pedido é cancelado. Padrão: `30m` |
+| `SHIPPING_FEE` | Não | Frete fixo por pedido. Pedidos já criados mantêm o frete gravado. Padrão: `10.90` |
+| `STORE_TIMEZONE` | Não | Fuso dos horários de funcionamento das lojas, usado no `isOpen`. Padrão: `America/Sao_Paulo` |
+| `ORDER_ACCEPTANCE_EXPIRATION_INTERVAL` | Não | Intervalo da verificação dos pedidos vencidos. Padrão: `PT1M` |
+
+### 3. Configurar o Cloudinary (upload de imagens)
+
+As fotos dos produtos ficam no [Cloudinary](https://cloudinary.com), e não no disco do servidor. Para usar o upload em desenvolvimento:
+
+1. Crie uma conta gratuita no Cloudinary.
+2. No [console](https://console.cloudinary.com), abra **Settings → API Keys** (ou o bloco de credenciais no Dashboard) e copie a linha **API environment variable**.
+3. Cole no seu `.env`, de preferência com uma pasta separada para desenvolvimento:
+
+```dotenv
+CLOUDINARY_URL=cloudinary://<api_key>:<api_secret>@<cloud_name>
+CLOUDINARY_FOLDER=vitryne-dev
+```
+
+> ⚠️ Coloque a credencial só no `.env`, que não é versionado. Este repositório é público: credencial em qualquer arquivo versionado, incluindo o `.env.example`, fica exposta no histórico do Git. Se isso acontecer, gere uma nova chave no Cloudinary.
+
+Sem o `CLOUDINARY_URL`, todo o restante da API funciona normalmente; só o upload de imagens fica indisponível.
+
+### 4. Chaves JWT (desenvolvimento)
+
+O projeto usa um par de chaves RSA para assinar e validar os tokens JWT.
+O repositório inclui um par **exclusivo para desenvolvimento** em
+`src/main/resources/keys/dev/`. Antes de subir o projeto pela primeira vez,
+copie-o para o local que a aplicação lê:
+
+**Linux / macOS / Git Bash**
+```bash
+cp src/main/resources/keys/dev/*.pem src/main/resources/keys/
+```
+
+**Windows (PowerShell)**
+```powershell
+Copy-Item src\main\resources\keys\dev\*.pem src\main\resources\keys\
+```
+
+Depois, suba normalmente (`docker compose up --build`). Se esquecer esse
+passo, a aplicação falha na inicialização por não encontrar os arquivos.
+
+> ⚠️ As chaves de `keys/dev/` são públicas e **não devem ser usadas em
+> produção**. Em qualquer ambiente real, gere um par novo e injete como
+> secret, fora do repositório, pelas variáveis `JWT_PUBLIC_KEY` e
+> `JWT_PRIVATE_KEY` (por exemplo, `file:/keys/app.key`). O passo a passo de
+> produção está em [DEPLOY.md](DEPLOY.md).
+
+Para usar um par próprio, gere com:
+
+```bash
+openssl genrsa -out keypair.pem 2048
+openssl rsa -in keypair.pem -pubout -out src/main/resources/keys/public.pem
+openssl pkcs8 -topk8 -inform PEM -outform PEM -nocrypt -in keypair.pem -out src/main/resources/keys/private.pem
+rm keypair.pem
+```
+
+### 5. Iniciar a aplicação e o banco
 
 ```bash
 docker compose up -d --build
@@ -88,7 +158,7 @@ docker compose ps
 
 As migrations do Flyway são executadas automaticamente durante a inicialização da aplicação.
 
-### 4. Acessar a API
+### 6. Acessar a API
 
 Considerando a API publicada na porta `8080`:
 
@@ -193,6 +263,74 @@ Ela pode ser importada em ferramentas como Postman e Insomnia.
 Consulte os exemplos e os campos obrigatórios diretamente no Swagger.
 
 Os cadastros de cliente e lojista possuem contratos distintos. O cadastro de um usuário não equivale à realização de login.
+
+### Lojas
+
+| Método | Endpoint | Descrição |
+| --- | --- | --- |
+| GET | `/stores` | Lojas ativas para a Home do app (público, sem token) |
+
+- Lista paginada (`page` a partir de 0 e `size` de 1 a 50, padrão 20), em ordem alfabética.
+- Aparecem só lojas ativas com pelo menos um produto ativo. Não há cálculo de distância no MVP.
+- Cada loja traz nome, descrição, categoria principal, raio de entrega, tempo de preparo, foto, banner, tags, horários de funcionamento e `isOpen` (aberta agora, no horário de Brasília).
+- Não traz CNPJ, razão social, telefone, endereço nem dados bancários.
+
+### Catálogo de produtos
+
+| Método | Endpoint | Descrição |
+| --- | --- | --- |
+| GET | `/product` | Produtos ativos para a vitrine do app (público, sem token) |
+
+- Lista paginada (`page` a partir de 0 e `size` de 1 a 50, padrão 20), dos mais recentes para os mais antigos.
+- Resposta no formato `{ content, page, size, totalElements, totalPages }`, igual a `GET /stores`.
+- Produtos esgotados aparecem com `availableProduct` igual a `false`.
+
+### Fotos de produto
+
+| Método | Endpoint | Descrição |
+| --- | --- | --- |
+| POST | `/uploads/images` | Envio das fotos (perfil STORE) |
+
+O cadastro de fotos acontece em duas etapas:
+
+1. Envie as imagens em `multipart/form-data`, no campo `files`: de 1 a 8 arquivos JPG, PNG ou WEBP de até 5 MB cada. A resposta traz as URLs públicas na ordem enviada:
+
+```json
+{ "urls": ["https://res.cloudinary.com/.../foto1.jpg", "https://res.cloudinary.com/.../foto2.jpg"] }
+```
+
+2. Use essas URLs no `photoUrls` do cadastro (`POST /product/manager`) ou da edição (`PUT /product/manager/{id}`).
+
+Regras:
+
+- O produto aceita só URLs enviadas pela própria loja por essa rota. URLs externas são recusadas.
+- Cada produto tem no máximo 8 fotos, sem repetição. A primeira do `photoUrls` é a capa.
+- Uma imagem enviada e não usada em nenhum produto, nem como logo ou banner da loja, é apagada depois de 24 horas. O mesmo vale para as fotos removidas na edição e para as de produtos excluídos.
+- Arquivo inválido ou acima do limite retorna `400`, com a mensagem para exibir ao usuário no campo `detail`.
+
+Exemplo com `curl`:
+
+```bash
+curl -X POST http://localhost:8080/uploads/images   -H "Authorization: Bearer <token do lojista>"   -F "files=@capa.jpg"   -F "files=@verso.png"
+```
+
+### Logo e banner da loja
+
+| Método | Endpoint | Descrição |
+| --- | --- | --- |
+| PATCH | `/store/me/images` | Define a logo (`photoUrl`) e/ou o banner (`bannerUrl`) da loja (perfil STORE) |
+
+Logo e banner não fazem parte do cadastro do lojista. Depois do cadastro e do login:
+
+1. Envie as imagens por `POST /uploads/images` (pode mandar logo e banner na mesma requisição).
+2. Salve com `PATCH /store/me/images`, por exemplo `{ "photoUrl": "<url da logo>", "bannerUrl": "<url do banner>" }`.
+
+Regras:
+
+- Só são aceitas imagens enviadas pela própria loja que não estejam em um produto. Logo e banner precisam ser imagens diferentes.
+- Campo ausente ou `null` mantém a imagem atual. Envie ao menos um dos dois.
+- Logo e banner em uso nunca são apagados pela limpeza. A imagem substituída entra na limpeza e é apagada depois de 24 horas.
+- `GET /store/me` e `GET /stores` devolvem `photoUrl` e `bannerUrl`.
 
 ### Integração com web e mobile
 

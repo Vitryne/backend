@@ -65,9 +65,7 @@ public final class RegistrationExamples {
               "opensAt": "13:30",
               "closesAt": "18:00"
             }
-          ],
-          "photoUrl": "https://example.com/loja.jpg",
-          "bannerUrl": "https://example.com/banner.jpg"
+          ]
         }
         """;
 

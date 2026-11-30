@@ -60,13 +60,7 @@ public record RegisterStoreRequestDTO(
         Integer preparationTimeMinutes,
 
         @NotEmpty @Size(max = 28)
-        List<@NotNull @Valid OpeningPeriodRequestDTO> openingPeriods,
-
-        @Size(max = 2048)
-        String photoUrl,
-
-        @Size(max = 2048)
-        String bannerUrl
+        List<@NotNull @Valid OpeningPeriodRequestDTO> openingPeriods
 ) {
     @Override
     public String toString() {
