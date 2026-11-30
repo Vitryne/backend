@@ -16,15 +16,19 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Atualizar e subir container da API
-        uses: appleboy/ssh-action@v1.2.0
-        with:
-          host: ${{ secrets.DEPLOY_HOST }}
-          username: ${{ secrets.DEPLOY_USER }}
-          key: ${{ secrets.DEPLOY_SSH_KEY }}
-          script: |
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+        run: |
+          install -m 600 /dev/null /tmp/deploy_key
+          printf '%s\n' "$DEPLOY_SSH_KEY" > /tmp/deploy_key
+          ssh -i /tmp/deploy_key -o StrictHostKeyChecking=accept-new "$DEPLOY_USER@$DEPLOY_HOST" << 'EOF'
             set -e
             cd /home/vitryne/escola-de-ti/backend
             git fetch origin main
             git checkout main
             git pull --ff-only origin main
             docker compose up -d --build api
+          EOF
+          rm -f /tmp/deploy_key
