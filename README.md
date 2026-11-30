@@ -10,10 +10,9 @@ API responsável pelas regras de negócio e persistência de dados da plataforma
 
 </div>
 
-
 ## 📖 Visão geral
 
-A Vitryne é uma plataforma de marketplace desenvolvida como Trabalho de Conclusão de Curso.
+A Vitryne é uma plataforma de marketplace de moda regional, desenvolvida pela turma de 2026 da Escola de TI.
 
 O backend centraliza o cadastro de clientes e lojistas, o catálogo de produtos e os demais fluxos de compra e venda.
 
@@ -83,6 +82,7 @@ O `.env.example` documenta as variáveis utilizadas pelo projeto. Não versione 
 | `SHIPPING_FEE` | Não | Frete fixo por pedido. Pedidos já criados mantêm o frete gravado. Padrão: `10.90` |
 | `STORE_TIMEZONE` | Não | Fuso dos horários de funcionamento das lojas, usado no `isOpen`. Padrão: `America/Sao_Paulo` |
 | `ORDER_ACCEPTANCE_EXPIRATION_INTERVAL` | Não | Intervalo da verificação dos pedidos vencidos. Padrão: `PT1M` |
+| `JWT_PUBLIC_KEY`, `JWT_PRIVATE_KEY` | Em produção | Onde ler as chaves que assinam e validam os tokens. Padrão: `classpath:app.pub` e `classpath:app.key` (veja o passo 4) |
 
 ### 3. Configurar o Cloudinary (upload de imagens)
 
@@ -103,36 +103,30 @@ Sem o `CLOUDINARY_URL`, todo o restante da API funciona normalmente; só o uploa
 
 ### 4. Chaves JWT (desenvolvimento)
 
-O projeto usa um par de chaves RSA para assinar e validar os tokens JWT.
-O repositório inclui um par **exclusivo para desenvolvimento** em
-`src/main/resources/keys/dev/`. Antes de subir o projeto pela primeira vez,
-copie-o para o local que a aplicação lê:
+O projeto usa um par de chaves RSA para assinar e validar os tokens JWT. Sem `JWT_PUBLIC_KEY` e `JWT_PRIVATE_KEY` no `.env`, a aplicação lê `src/main/resources/app.pub` e `src/main/resources/app.key`.
+
+O `app.pub` já vem no repositório e é a chave pública do par de desenvolvimento, que fica em `src/main/resources/keys/dev/`. O `app.key` não é versionado: antes de subir o projeto pela primeira vez, copie para ele a chave privada desse par.
 
 **Linux / macOS / Git Bash**
 ```bash
-cp src/main/resources/keys/dev/*.pem src/main/resources/keys/
+cp src/main/resources/keys/dev/private.pem src/main/resources/app.key
 ```
 
 **Windows (PowerShell)**
 ```powershell
-Copy-Item src\main\resources\keys\dev\*.pem src\main\resources\keys\
+Copy-Item src\main\resources\keys\dev\private.pem src\main\resources\app.key
 ```
 
-Depois, suba normalmente (`docker compose up --build`). Se esquecer esse
-passo, a aplicação falha na inicialização por não encontrar os arquivos.
+Faça isso antes do `docker compose up --build`, porque a imagem é construída com o conteúdo de `src/`. Sem o `app.key`, a aplicação falha na inicialização.
 
-> ⚠️ As chaves de `keys/dev/` são públicas e **não devem ser usadas em
-> produção**. Em qualquer ambiente real, gere um par novo e injete como
-> secret, fora do repositório, pelas variáveis `JWT_PUBLIC_KEY` e
-> `JWT_PRIVATE_KEY` (por exemplo, `file:/keys/app.key`). O passo a passo de
-> produção está em [DEPLOY.md](DEPLOY.md).
+> ⚠️ O par de `keys/dev/` é público e **não deve ser usado em produção**. Em qualquer ambiente real, gere um par novo, guarde fora do repositório e aponte as variáveis `JWT_PUBLIC_KEY` e `JWT_PRIVATE_KEY` para ele, por exemplo `file:/keys/app.pub` e `file:/keys/app.key`.
 
-Para usar um par próprio, gere com:
+Para gerar um par novo, fora do repositório:
 
 ```bash
 openssl genrsa -out keypair.pem 2048
-openssl rsa -in keypair.pem -pubout -out src/main/resources/keys/public.pem
-openssl pkcs8 -topk8 -inform PEM -outform PEM -nocrypt -in keypair.pem -out src/main/resources/keys/private.pem
+openssl rsa -in keypair.pem -pubout -out app.pub
+openssl pkcs8 -topk8 -inform PEM -outform PEM -nocrypt -in keypair.pem -out app.key
 rm keypair.pem
 ```
 
@@ -169,6 +163,8 @@ Considerando a API publicada na porta `8080`:
 | Especificação OpenAPI | http://localhost:8080/v3/api-docs |
 
 Caso altere a porta publicada no Docker Compose, ajuste os endereços acima.
+
+Em produção, a API responde em `https://parceiros.vitrynes.com/api`, no mesmo domínio do portal do parceiro. A especificação OpenAPI fica em `https://parceiros.vitrynes.com/api/v3/api-docs`.
 
 A URL base é apenas o prefixo dos endpoints; ela não representa necessariamente uma página disponível.
 
