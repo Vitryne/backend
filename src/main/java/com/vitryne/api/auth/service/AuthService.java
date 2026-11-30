@@ -2,6 +2,7 @@ package com.vitryne.api.auth.service;
 
 import com.vitryne.api.auth.dto.LoginRequestDTO;
 import com.vitryne.api.auth.dto.LoginResponseDTO;
+import com.vitryne.api.auth.dto.RefreshRequestDTO;
 import com.vitryne.api.shared.entity.User;
 import com.vitryne.api.shared.repository.UserRepository;
 import org.springframework.http.HttpStatus;
@@ -19,16 +20,19 @@ public class AuthService {
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
     private final TokenService tokenService;
+    private final RefreshTokenService refreshTokenService;
     private final String dummyHash;
 
     public AuthService(
             UserRepository userRepository,
             PasswordEncoder passwordEncoder,
-            TokenService tokenService
+            TokenService tokenService,
+            RefreshTokenService refreshTokenService
     ) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.tokenService = tokenService;
+        this.refreshTokenService = refreshTokenService;
         this.dummyHash = passwordEncoder.encode("dummy-password");
     }
 
@@ -45,10 +49,24 @@ public class AuthService {
             );
         }
 
+        return response(user, refreshTokenService.issue(user));
+    }
+
+    public LoginResponseDTO refresh(RefreshRequestDTO request) {
+        RefreshTokenService.Rotation rotation = refreshTokenService.rotate(request.refreshToken());
+        return response(rotation.user(), rotation.refreshToken());
+    }
+
+    public void logout(RefreshRequestDTO request) {
+        refreshTokenService.revoke(request.refreshToken());
+    }
+
+    private LoginResponseDTO response(User user, String refreshToken) {
         return new LoginResponseDTO(
                 tokenService.generate(user),
                 "Bearer",
-                tokenService.getExpirationSeconds()
+                tokenService.getExpirationSeconds(),
+                refreshToken
         );
     }
 }
